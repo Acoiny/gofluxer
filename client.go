@@ -7,8 +7,8 @@ import (
 	"net/http"
 	"os"
 	"strings"
-	"time"
 	"sync"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -17,6 +17,7 @@ const (
 	DefaultBaseURL    = "https://fluxer.com/api/v1"
 	DefaultGatewayURL = "wss://gateway.fluxer.com/?v=1"
 )
+
 type Bot struct {
 	Token                 string
 	CommandPrefix         string
@@ -110,8 +111,6 @@ func GetInstance(domain string) (*WellKnown, error) {
 	return &info, nil
 }
 
-
-
 func (b *Bot) OnMessage(handler func(m *Message)) {
 	b.Handlers = append(b.Handlers, handler)
 }
@@ -153,7 +152,7 @@ func (b *Bot) IsOwner(m *Message) bool {
 
 	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/guilds/%s", b.BaseURL, m.GuildID), nil)
 	req.Header.Set("Authorization", "Bot "+b.Token)
-	
+
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return false
@@ -750,6 +749,7 @@ var validPresenceStatuses = map[string]bool{
 	"invisible": true,
 	"offline":   true,
 }
+
 func (b *Bot) SetPresence(status string) error {
 	return b.SetStatus(status, nil)
 }
@@ -775,13 +775,12 @@ func (b *Bot) GetGuildCount() int {
 	defer b.guildsMu.RUnlock()
 	return b.guildsCount
 }
+
 // NOTE: IsBotInGuild is intended for use with the oauth2 system introduced in v0.4.0
 func (b *Bot) IsBotInGuild(guildID string) bool {
 	_, err := b.GetGuild(guildID)
 	return err == nil
 }
-
-
 
 func (b *Bot) Run() error {
 	for {
@@ -834,7 +833,7 @@ func (b *Bot) listen(conn *websocket.Conn) error {
 				if m.Author.Bot {
 					continue
 				}
-				
+
 				if b.EnableCache {
 					b.cacheMutex.Lock()
 					if len(b.cacheOrder) >= b.MaxCacheSize {
@@ -876,7 +875,9 @@ func (b *Bot) listen(conn *websocket.Conn) error {
 				req, _ := http.NewRequest("GET", fmt.Sprintf("%s/guilds/%s", b.BaseURL, ul.GuildID), nil)
 				req.Header.Set("Authorization", "Bot "+b.Token)
 				if resp, err := http.DefaultClient.Do(req); err == nil {
-					var guild struct{ Name string `json:"name"` }
+					var guild struct {
+						Name string `json:"name"`
+					}
 					json.NewDecoder(resp.Body).Decode(&guild)
 					ul.GuildName = guild.Name
 					resp.Body.Close()
@@ -953,8 +954,8 @@ func (b *Bot) identify() {
 	payload := map[string]interface{}{
 		"op": 2,
 		"d": map[string]interface{}{
-			"token":   b.Token,
-			"intents": 512,
+			"token":      b.Token,
+			"intents":    512,
 			"properties": props,
 		},
 	}
