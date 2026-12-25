@@ -1,27 +1,62 @@
 package gofluxer
 
+import "time"
+
 type Message struct {
-	ID        string `json:"id"`
-	Content   string `json:"content"`
-	ChannelID string `json:"channel_id"`
-	GuildID   string `json:"guild_id"`
-	Author    User   `json:"author"`
-	Pinned    bool   `json:"pinned"`
-	Mention   bool   `json:"mention_everyone"`
-	Flags     int    `json:"flags"`
+	ID              string     `json:"id"`
+	ChannelID       string     `json:"channel_id"`
+	Author          User       `json:"author"`
+	WebhookID       *string    `json:"webhook_id"`
+	Type            int        `json:"type"`
+	Flags           int        `json:"flags"`
+	Content         string     `json:"content"`
+	Timestamp       time.Time  `json:"timestamp"`
+	EditedTimestamp *time.Time `json:"edited_timestamp"`
+	Pinned          bool       `json:"pinned"`
+	MentionEveryone bool       `json:"mention_everyone"`
+	Tts             bool       `json:"tts"`
+	Mentions        []User     `json:"mentions"`
+	MentionRoles    []string   `json:"mention_roles"`
+	// TODO: MentionChannels *[]Channel `json:"mention_channels"`
+	Users *[]User `json:"users"`
+	// TODO: Embeds
+	// TODO: poll
+	// TODO: attachments
+	// TODO: stickers
+	// TODO: reactions
+	// TODO: message_reference
+	// TODO: message_snapshots
+	Nonce *string `json:"nonce"`
+	// TODO: call
+	ReferencedMessage *Message `json:"referenced_message"`
+	// TODO: thread
+	Saved *bool `json:"saved"`
+
+	// the following fields are only for certain events, like message create
+
+	// Channel type of the message's channel
+	ChannelType int `json:"channel_type"`
+	// Group direct message nicknames, when the group has any
+	Nicks *map[string]string `json:"nicks"`
+	// true, when the message has been mentioned here
+	MentionHere *bool `json:"mention_here"`
+	// Guild the channel belongs to
+	GuildID string `json:"guild_id"`
+	// The author's member object without `user`, in a guild channel
+	Member *GuildMember `json:"member"`
 }
 
 type User struct {
-	ID             string `json:"id"`
-	Username       string `json:"username"`
-	Discriminator  string `json:"discriminator"`
-	Bio            string `json:"bio,omitempty"`
-	Pronouns       string `json:"pronouns,omitempty"`
-	Avatar         string `json:"avatar,omitempty"`
-	Bot            bool   `json:"bot"`
-	Flags          int    `json:"flags"`
-	System         bool   `json:"system"`
-	IsStaff        bool   `json:"is_staff,omitempty"`
+	ID            string `json:"id"`
+	Username      string `json:"username"`
+	Discriminator string `json:"discriminator"`
+	Bio           string `json:"bio,omitempty"`
+	Pronouns      string `json:"pronouns,omitempty"`
+	Avatar        string `json:"avatar,omitempty"`
+	Bot           bool   `json:"bot"`
+	Flags         int    `json:"flags"`
+	System        bool   `json:"system"`
+	IsStaff       bool   `json:"is_staff,omitempty"`
 }
 type GuildMember struct {
 	UserID string   `json:"user"`
@@ -31,35 +66,35 @@ type GuildMember struct {
 }
 
 type Channel struct {
-	ID                string `json:"id"`
-	Name              string `json:"name"`
-	Type              int    `json:"type"`
-	GuildID           string `json:"guild_id"`
-	Topic             string `json:"topic"`
-	Nsfw              bool   `json:"nsfw"`
-	Bitrate           int    `json:"bitrate,omitempty"`
-	Position          int    `json:"position"`
-	RateLimitPerUser  int    `json:"rate_limit_per_user"`
-	UserLimit         int    `json:"user_limit,omitempty"`
-	Flags             int    `json:"flags"`
+	ID               string `json:"id"`
+	Name             string `json:"name"`
+	Type             int    `json:"type"`
+	GuildID          string `json:"guild_id"`
+	Topic            string `json:"topic"`
+	Nsfw             bool   `json:"nsfw"`
+	Bitrate          int    `json:"bitrate,omitempty"`
+	Position         int    `json:"position"`
+	RateLimitPerUser int    `json:"rate_limit_per_user"`
+	UserLimit        int    `json:"user_limit,omitempty"`
+	Flags            int    `json:"flags"`
 }
 
 type GuildInfo struct {
-	ID                 string   `json:"id"`
-	Name               string   `json:"name"`
-	OwnerID            string   `json:"owner_id"`
-	MemberCount        int      `json:"member_count"`
-	OnlineCount        int      `json:"online_count"`
-	ApproxMemberCount  int      `json:"approximate_member_count"`
-	ApproxOnlineCount  int      `json:"approximate_online_count"`
-	Icon               string   `json:"icon"`
-	Banner             string   `json:"banner"`
-	Permissions        string   `json:"permissions"`
-	SysChannel         string   `json:"system_channel_id,omitempty"`
-	AfkChannel         string   `json:"afk_channel_id,omitempty"`
-	AfkTimeout         string   `json:"afk_timeout,omitempty"`
-	Vanity             string   `json:"vanity_url_code,omitempty"`
-	VerificationLevel  int      `json:"verification_level"`
+	ID                string `json:"id"`
+	Name              string `json:"name"`
+	OwnerID           string `json:"owner_id"`
+	MemberCount       int    `json:"member_count"`
+	OnlineCount       int    `json:"online_count"`
+	ApproxMemberCount int    `json:"approximate_member_count"`
+	ApproxOnlineCount int    `json:"approximate_online_count"`
+	Icon              string `json:"icon"`
+	Banner            string `json:"banner"`
+	Permissions       string `json:"permissions"`
+	SysChannel        string `json:"system_channel_id,omitempty"`
+	AfkChannel        string `json:"afk_channel_id,omitempty"`
+	AfkTimeout        string `json:"afk_timeout,omitempty"`
+	Vanity            string `json:"vanity_url_code,omitempty"`
+	VerificationLevel int    `json:"verification_level"`
 }
 
 type Role struct {
@@ -69,10 +104,10 @@ type Role struct {
 }
 
 type UserJoinPayload struct {
-	GuildName  string `json:"guild_name"`
-	GuildID    string `json:"guild_id"`
-	UserID     string `json:"user_id"`
-	User       User   `json:"user"`
+	GuildName  string  `json:"guild_name"`
+	GuildID    string  `json:"guild_id"`
+	UserID     string  `json:"user_id"`
+	User       User    `json:"user"`
 	UserAvatar *string `json:"avatar,omitempty"`
 }
 type UserLeavePayload struct {
@@ -89,11 +124,11 @@ type MessageDeletePayload struct {
 	CachedContent string `json:"content,omitempty"`
 }
 type MessageUpdatePayload struct {
-	MessageID      string `json:"id"`
-	ChannelID      string `json:"channel_id"`
-	GuildID        string `json:"guild_id"`
-	OldContent     string `json:"old_content"`
-	NewContent     string `json:"content"`
+	MessageID  string `json:"id"`
+	ChannelID  string `json:"channel_id"`
+	GuildID    string `json:"guild_id"`
+	OldContent string `json:"old_content"`
+	NewContent string `json:"content"`
 }
 type MessageReactionPayload struct {
 	UserID    string `json:"user_id"`
@@ -141,13 +176,13 @@ type CreateChannelRequest struct {
 	NSFW             bool   `json:"nsfw,omitempty"`
 }
 type EditChannelRequest struct {
-	Name                 string  `json:"name,omitempty"`
-	Topic                *string `json:"topic,omitempty"`
-	NSFW                 *bool   `json:"nsfw,omitempty"`
-	RateLimitPerUser     *int    `json:"rate_limit_per_user,omitempty"`
-	Position             *int    `json:"position,omitempty"`
-	ParentID             *string `json:"parent_id,omitempty"`
-	DefaultAutoArchive   *int    `json:"default_auto_archive_duration,omitempty"`
+	Name               string  `json:"name,omitempty"`
+	Topic              *string `json:"topic,omitempty"`
+	NSFW               *bool   `json:"nsfw,omitempty"`
+	RateLimitPerUser   *int    `json:"rate_limit_per_user,omitempty"`
+	Position           *int    `json:"position,omitempty"`
+	ParentID           *string `json:"parent_id,omitempty"`
+	DefaultAutoArchive *int    `json:"default_auto_archive_duration,omitempty"`
 }
 
 type StartThreadRequest struct {
@@ -183,9 +218,9 @@ type CustomStatus struct {
 type PresenceUpdatePayload struct {
 	Op int `json:"op"`
 	D  struct {
-		Since      *int       `json:"since"`
-		Status     string     `json:"status"`
-		AFK        bool       `json:"afk"`
+		Since        *int          `json:"since"`
+		Status       string        `json:"status"`
+		AFK          bool          `json:"afk"`
 		CustomStatus *CustomStatus `json:"custom_status,omitempty"`
 	} `json:"d"`
 }
@@ -209,8 +244,6 @@ type WellKnown struct {
 	Features       WellKnownFeatures  `json:"features"`
 }
 
-
-
 type TokenResponse struct {
 	AccessToken  string `json:"access_token"`
 	TokenType    string `json:"token_type"`
@@ -219,11 +252,11 @@ type TokenResponse struct {
 	Scope        string `json:"scope"`
 }
 type OAuthUser struct {
-	ID            string `json:"id"`
-	Username      string `json:"username"`
-	Email         string `json:"email,omitempty"`
-	Avatar        string `json:"avatar"`
-	MFAEnabled    bool   `json:"mfa_enabled"`
+	ID         string `json:"id"`
+	Username   string `json:"username"`
+	Email      string `json:"email,omitempty"`
+	Avatar     string `json:"avatar"`
+	MFAEnabled bool   `json:"mfa_enabled"`
 }
 type OAuthGuild struct {
 	ID          string `json:"id"`
