@@ -490,7 +490,6 @@ func (b *Bot) DeleteChannel(channelID string) (*Channel, error) {
 }
 
 func (b *Bot) StartThreadFromMessage(channelID, messageID, name string, autoArchiveMinutes int) (*Channel, error) {
-	url := fmt.Sprintf("%s/channels/%s/messages/%s/threads", b.BaseURL, channelID, messageID)
 	payload := StartThreadRequest{
 		Name:                name,
 		AutoArchiveDuration: autoArchiveMinutes,
@@ -501,14 +500,7 @@ func (b *Bot) StartThreadFromMessage(channelID, messageID, name string, autoArch
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "channels", channelID, "messages", messageID, "threads")
 	if err != nil {
 		return nil, err
 	}
@@ -525,7 +517,6 @@ func (b *Bot) StartThreadFromMessage(channelID, messageID, name string, autoArch
 	return &threadChannel, nil
 }
 func (b *Bot) StartThreadWithoutMessage(channelID, name string, threadType int, autoArchiveMinutes int) (*Channel, error) {
-	url := fmt.Sprintf("%s/channels/%s/threads", b.BaseURL, channelID)
 	payload := StartThreadRequest{
 		Name:                name,
 		Type:                threadType,
@@ -537,13 +528,7 @@ func (b *Bot) StartThreadWithoutMessage(channelID, name string, threadType int, 
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "channels", channelID, "threads")
 	if err != nil {
 		return nil, err
 	}
@@ -562,7 +547,6 @@ func (b *Bot) StartThreadWithoutMessage(channelID, name string, threadType int, 
 }
 
 func (b *Bot) CreateForumPost(forumChannelID, title, content string, appliedTagIDs []string) (*Channel, error) {
-	url := fmt.Sprintf("%s/channels/%s/threads", b.BaseURL, forumChannelID)
 	payload := StartForumThreadRequest{
 		Name: title,
 		Message: ForumPostMessage{
@@ -576,14 +560,7 @@ func (b *Bot) CreateForumPost(forumChannelID, title, content string, appliedTagI
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "channels", "threads")
 	if err != nil {
 		return nil, err
 	}
@@ -601,15 +578,7 @@ func (b *Bot) CreateForumPost(forumChannelID, title, content string, appliedTagI
 }
 
 func (b *Bot) GetUser(userID string) (*User, error) {
-	url := fmt.Sprintf("%s/users/%s", b.BaseURL, userID)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoGetRequest("users", userID)
 	if err != nil {
 		return nil, err
 	}
@@ -627,9 +596,7 @@ func (b *Bot) GetUser(userID string) (*User, error) {
 }
 
 func (b *Bot) GetGuild(guildID string) (*GuildInfo, error) {
-	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/guilds/%s", b.BaseURL, guildID), nil)
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoGetRequest("guilds", guildID)
 	if err != nil {
 		return nil, err
 	}
@@ -699,10 +666,7 @@ func (b *Bot) TimeoutMember(guildID, userID string, durationSeconds int, reason 
 }
 
 func (b *Bot) GetGuildChannels(guildID string) ([]Channel, error) {
-	url := fmt.Sprintf("%s/guilds/%s/channels", b.BaseURL, guildID)
-	req, _ := http.NewRequest("GET", url, nil)
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoGetRequest("guilds", guildID, "channels")
 	if err != nil {
 		return nil, err
 	}
@@ -716,15 +680,7 @@ func (b *Bot) GetGuildChannels(guildID string) ([]Channel, error) {
 }
 
 func (b *Bot) GetSticker(stickerID string) (*Sticker, error) {
-	url := fmt.Sprintf("%s/stickers/%s/metadata", b.BaseURL, stickerID)
-
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoGetRequest("stickers", stickerID, "metadata")
 	if err != nil {
 		return nil, err
 	}
@@ -871,9 +827,7 @@ func (b *Bot) listen(conn *websocket.Conn) error {
 				json.Unmarshal(payload.D, &ul)
 				ul.UserID = ul.User.ID
 
-				req, _ := http.NewRequest("GET", fmt.Sprintf("%s/guilds/%s", b.BaseURL, ul.GuildID), nil)
-				req.Header.Set("Authorization", "Bot "+b.Token)
-				if resp, err := http.DefaultClient.Do(req); err == nil {
+				if resp, err := b.DoGetRequest("guilds", ul.GuildID); err == nil {
 					var guild struct {
 						Name string `json:"name"`
 					}
