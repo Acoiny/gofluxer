@@ -29,9 +29,9 @@ type Message struct {
 	Users *[]User `json:"users"`
 	// TODO: Embeds... bigger endeavour...
 	// TODO: poll... same here...
-	Attachments []Attachment `json:"attachments"`
-	// TODO: stickers
-	// TODO: reactions
+	Attachments []Attachment  `json:"attachments"`
+	Stickers    []StickerItem `json:"stickers"`
+	Reactions   []Reaction    `json:"reactions"`
 	// TODO: message_reference
 	// TODO: message_snapshots
 	// TODO: call
@@ -82,6 +82,25 @@ type Attachment struct {
 	Waveform  *string    `json:"waveform"`
 	ExpiresAt *time.Time `json:"expires_at"`
 	Expired   *bool      `json:"expired"`
+}
+
+type StickerItem struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Animated bool   `json:"animated"`
+}
+
+type Emoji struct {
+	// The ID of a custom emoji
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Animated bool   `json:"animated"`
+}
+
+type Reaction struct {
+	Emoji Emoji `json:"emoji"`
+	Count int   `json:"count"`
+	Me    bool  `json:"me"`
 }
 
 type User struct {
