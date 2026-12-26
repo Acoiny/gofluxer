@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -151,10 +150,7 @@ func (b *Bot) IsOwner(m *Message) bool {
 		return false
 	}
 
-	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/guilds/%s", b.BaseURL, m.GuildID), nil)
-	req.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoGetRequest("guilds", m.GuildID)
 	if err != nil {
 		return false
 	}
@@ -168,10 +164,7 @@ func (b *Bot) IsOwner(m *Message) bool {
 	return m.Author.ID == guild.OwnerID
 }
 func (b *Bot) IsNSFW(channelID string) bool {
-	req, _ := http.NewRequest("GET", fmt.Sprintf("%s/channels/%s", b.BaseURL, channelID), nil)
-	req.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoGetRequest("channels", channelID)
 	if err != nil {
 		return false
 	}
@@ -186,12 +179,12 @@ func (b *Bot) IsNSFW(channelID string) bool {
 }
 
 func (b *Bot) CreateDmChannel(userID string) (Channel, error) {
-	body, _ := json.Marshal(map[string]string{"recipient_id": userID})
-	req, _ := http.NewRequest("POST", fmt.Sprintf("%s/users/@me/channels", b.BaseURL), bytes.NewBuffer(body))
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
+	body, err := json.Marshal(map[string]string{"recipient_id": userID})
+	if err != nil {
+		return Channel{}, err
+	}
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "users/@me/channels")
 	if err != nil {
 		return Channel{}, err
 	}
@@ -199,33 +192,28 @@ func (b *Bot) CreateDmChannel(userID string) (Channel, error) {
 	b.checkRateLimit(resp.StatusCode)
 	defer resp.Body.Close()
 
-	all, err := io.ReadAll(resp.Body)
-
-	if err != nil {
-		return Channel{}, err
-	}
-
 	// if the status was not 200, we return the error message
-	if resp.StatusCode > 299 {
+	if resp.StatusCode != http.StatusOK {
 		var errors ErrorResponse
-		json.Unmarshal(all, &errors)
-		return Channel{}, fmt.Errorf("%s: %s", errors.Code, errors.Message)
+		err := json.NewDecoder(resp.Body).Decode(&errors)
+
+		if err == nil {
+			err = fmt.Errorf("%s: %s", errors.Code, errors.Message)
+		}
+		return Channel{}, err
 	}
 
 	var channel Channel
 
-	json.Unmarshal(all, &channel)
+	err = json.NewDecoder(resp.Body).Decode(&channel)
 
-	return channel, nil
+	return channel, err
 }
 
 func (b *Bot) SendMessage(channelID string, content string) {
 	body, _ := json.Marshal(map[string]string{"content": content})
-	req, _ := http.NewRequest("POST", fmt.Sprintf("%s/channels/%s/messages", b.BaseURL, channelID), bytes.NewBuffer(body))
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "channels", channelID, "messages")
 	if err == nil {
 		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
@@ -241,11 +229,7 @@ func (b *Bot) ReplyMessage(m *Message, content string) {
 	}
 
 	body, _ := json.Marshal(payload)
-	url := fmt.Sprintf("%s/channels/%s/messages", b.BaseURL, m.ChannelID)
-	req, _ := http.NewRequest("POST", url, bytes.NewBuffer(body))
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "channels", m.ChannelID, "messages")
 	if err == nil {
 		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
@@ -325,11 +309,8 @@ func (b *Bot) DeleteMessage(channelID, messageID string) error {
 }
 func (b *Bot) SendEmbed(channelID string, embed interface{}) {
 	body, _ := json.Marshal(map[string]interface{}{"embeds": []interface{}{embed}})
-	req, _ := http.NewRequest("POST", fmt.Sprintf("%s/channels/%s/messages", b.BaseURL, channelID), bytes.NewBuffer(body))
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "channels", channelID, "messages")
 	if err == nil {
 		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
@@ -348,7 +329,6 @@ func (b *Bot) AddReaction(channelID, messageID, emoji string) {
 }
 
 func (b *Bot) ForwardMessage(targetChannelID string, origGuildID, origChannelID, origMessageID string, comment string) (*Message, error) {
-	url := fmt.Sprintf("%s/channels/%s/messages", b.BaseURL, targetChannelID)
 	payload := ForwardMessageRequest{
 		MessageReference: MessageReference{
 			GuildID:   origGuildID,
@@ -364,14 +344,7 @@ func (b *Bot) ForwardMessage(targetChannelID string, origGuildID, origChannelID,
 		return nil, fmt.Errorf("failed to marshal forward payload: %w", err)
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.DoPostRequest(body, "channels", targetChannelID, "messages")
 	if err != nil {
 		return nil, fmt.Errorf("http request failed: %w", err)
 	}
@@ -434,21 +407,12 @@ func (b *Bot) UnpinMessage(channelID, messageID string) error {
 }
 
 func (b *Bot) CreateChannel(guildID string, req CreateChannelRequest) (*Channel, error) {
-	url := fmt.Sprintf("%s/guilds/%s/channels", b.BaseURL, guildID)
-
 	body, err := json.Marshal(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal create channel payload: %w", err)
 	}
 
-	httpReq, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("Authorization", "Bot "+b.Token)
-	httpReq.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(httpReq)
+	resp, err := b.DoPostRequest(body, "guilds", guildID, "channels")
 	if err != nil {
 		return nil, err
 	}
