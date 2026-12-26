@@ -819,7 +819,7 @@ func (b *Bot) IsBotInGuild(guildID string) bool {
 
 func (b *Bot) Run() error {
 	for {
-		fmt.Println("[gofluxer]: Attempting to connect to Fluxer Gateway... Connecting to %s...", b.GatewayURL)
+		fmt.Printf("[gofluxer]: Attempting to connect to Fluxer Gateway... Connecting to %s...\n", b.GatewayURL)
 		conn, _, err := websocket.DefaultDialer.Dial(b.GatewayURL, nil)
 		if err != nil {
 			fmt.Printf("[gofluxer]: Connection failed: %v. Retrying in 5 seconds...\n", err)
