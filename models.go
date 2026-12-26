@@ -329,3 +329,9 @@ type OAuthGuild struct {
 	OwnerID     string `json:"owner_id"`
 	Permissions string `json:"permissions"`
 }
+
+type ErrorResponse struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+	// TODO: errors array...
+}

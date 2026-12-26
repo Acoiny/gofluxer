@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"strings"
@@ -182,6 +183,40 @@ func (b *Bot) IsNSFW(channelID string) bool {
 	}
 	json.NewDecoder(resp.Body).Decode(&channel)
 	return channel.NSFW
+}
+
+func (b *Bot) CreateDmChannel(userID string) (Channel, error) {
+	body, _ := json.Marshal(map[string]string{"recipient_id": userID})
+	req, _ := http.NewRequest("POST", fmt.Sprintf("%s/users/@me/channels", b.BaseURL), bytes.NewBuffer(body))
+	req.Header.Set("Authorization", "Bot "+b.Token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return Channel{}, err
+	}
+
+	b.checkRateLimit(resp.StatusCode)
+	defer resp.Body.Close()
+
+	all, err := io.ReadAll(resp.Body)
+
+	if err != nil {
+		return Channel{}, err
+	}
+
+	// if the status was not 200, we return the error message
+	if resp.StatusCode > 299 {
+		var errors ErrorResponse
+		json.Unmarshal(all, &errors)
+		return Channel{}, fmt.Errorf("%s: %s", errors.Code, errors.Message)
+	}
+
+	var channel Channel
+
+	json.Unmarshal(all, &channel)
+
+	return channel, nil
 }
 
 func (b *Bot) SendMessage(channelID string, content string) {
