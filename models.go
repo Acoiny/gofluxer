@@ -3,10 +3,14 @@ package gofluxer
 import "time"
 
 type Message struct {
-	ID              string     `json:"id"`
-	ChannelID       string     `json:"channel_id"`
-	Author          User       `json:"author"`
-	WebhookID       *string    `json:"webhook_id"`
+	// ID of the Message
+	ID string `json:"id"`
+	// ID of the channel the message was sent in
+	ChannelID string `json:"channel_id"`
+	// Author of the message
+	Author    User    `json:"author"`
+	WebhookID *string `json:"webhook_id"`
+	// Type of the message TODO: clarify
 	Type            int        `json:"type"`
 	Flags           int        `json:"flags"`
 	Content         string     `json:"content"`
@@ -14,19 +18,22 @@ type Message struct {
 	EditedTimestamp *time.Time `json:"edited_timestamp"`
 	Pinned          bool       `json:"pinned"`
 	MentionEveryone bool       `json:"mention_everyone"`
+	// True, if message was created with text-to-speech
 	Tts             bool       `json:"tts"`
 	Mentions        []User     `json:"mentions"`
 	MentionRoles    []string   `json:"mention_roles"`
-	// TODO: MentionChannels *[]Channel `json:"mention_channels"`
+	MentionChannels *[]Channel `json:"mention_channels"`
+	// Users referred, that were not mentioned.
+	// A user is in mentions or in users, never both.
+	// Resolve the IDs in a snapshot's mentions against this array
 	Users *[]User `json:"users"`
-	// TODO: Embeds
-	// TODO: poll
-	// TODO: attachments
+	// TODO: Embeds... bigger endeavour...
+	// TODO: poll... same here...
+	Attachments []Attachment `json:"attachments"`
 	// TODO: stickers
 	// TODO: reactions
 	// TODO: message_reference
 	// TODO: message_snapshots
-	Nonce *string `json:"nonce"`
 	// TODO: call
 	ReferencedMessage *Message `json:"referenced_message"`
 	// TODO: thread
@@ -34,6 +41,8 @@ type Message struct {
 
 	// the following fields are only for certain events, like message create
 
+	// nonce from the create request
+	Nonce *string `json:"nonce"`
 	// Channel type of the message's channel
 	ChannelType int `json:"channel_type"`
 	// Group direct message nicknames, when the group has any
@@ -44,6 +53,35 @@ type Message struct {
 	GuildID string `json:"guild_id"`
 	// The author's member object without `user`, in a guild channel
 	Member *GuildMember `json:"member"`
+}
+
+type Attachment struct {
+	ID       string `json:"id"`
+	Filename string `json:"filenme"`
+	// The display title
+	Title       *string `json:"title"`
+	Description *string `json:"description"`
+	// Media type, as detected by fluxer
+	ContentType string  `json:"content_type"`
+	ContentHash *string `json:"content_hash"`
+	// Size in bytes
+	Size int `json:"size"`
+	// The signed URL, or null once the attachment has expired
+	Url *string `json:"url"`
+	// Same as Url
+	ProxyUrl *string `json:"proxy_url"`
+	// Width in pixels
+	Width *int `json:"width"`
+	// Height in pixels
+	Height      *int    `json:"height"`
+	Placeholder *string `json:"placeholder"`
+	Flags       int     `json:"flags"`
+	Nsfw        bool    `json:"nsfw"`
+	// Audio or video length in seconds
+	Duration  *int       `json:"duration"`
+	Waveform  *string    `json:"waveform"`
+	ExpiresAt *time.Time `json:"expires_at"`
+	Expired   *bool      `json:"expired"`
 }
 
 type User struct {
@@ -58,6 +96,7 @@ type User struct {
 	System        bool   `json:"system"`
 	IsStaff       bool   `json:"is_staff,omitempty"`
 }
+
 type GuildMember struct {
 	UserID string   `json:"user"`
 	Roles  []string `json:"roles"`
@@ -77,6 +116,12 @@ type Channel struct {
 	RateLimitPerUser int    `json:"rate_limit_per_user"`
 	UserLimit        int    `json:"user_limit,omitempty"`
 	Flags            int    `json:"flags"`
+}
+
+type ChannelMention struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Type int    `json:"type"`
 }
 
 type GuildInfo struct {
