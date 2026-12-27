@@ -41,7 +41,7 @@ func (b *Data) DoDeleteRequest(url_parts ...string) (*http.Response, error) {
 }
 
 func (b *Data) simpleRequest(method string, body []byte, url_parts ...string) (*http.Response, error) {
-	res, err := b.simpleRequest(method, body, url_parts...)
+	res, err := b.doOneRequest(method, body, url_parts...)
 
 	if res.StatusCode != http.StatusOK {
 		retries := b.Retries
@@ -61,7 +61,7 @@ func (b *Data) simpleRequest(method string, body []byte, url_parts ...string) (*
 			log.Println("Timeout received, retrying in: ", dur)
 			time.Sleep(dur)
 
-			res, err = b.simpleRequest(method, body, url_parts...)
+			res, err = b.doOneRequest(method, body, url_parts...)
 			retries--
 		}
 		return res, err
