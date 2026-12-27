@@ -58,25 +58,33 @@ type Message struct {
 type Attachment struct {
 	ID       string `json:"id"`
 	Filename string `json:"filenme"`
+
 	// The display title
 	Title       *string `json:"title"`
 	Description *string `json:"description"`
+
 	// Media type, as detected by fluxer
 	ContentType string  `json:"content_type"`
 	ContentHash *string `json:"content_hash"`
+
 	// Size in bytes
 	Size int `json:"size"`
+
 	// The signed URL, or null once the attachment has expired
 	Url *string `json:"url"`
+
 	// Same as Url
 	ProxyUrl *string `json:"proxy_url"`
+
 	// Width in pixels
 	Width *int `json:"width"`
+
 	// Height in pixels
 	Height      *int    `json:"height"`
 	Placeholder *string `json:"placeholder"`
 	Flags       int     `json:"flags"`
 	Nsfw        bool    `json:"nsfw"`
+
 	// Audio or video length in seconds
 	Duration  *int       `json:"duration"`
 	Waveform  *string    `json:"waveform"`
@@ -125,15 +133,19 @@ type GuildMember struct {
 
 type Channel struct {
 	ID               string `json:"id"`
-	Name             string `json:"name"`
 	Type             int    `json:"type"`
 	GuildID          string `json:"guild_id"`
+	Name             string `json:"name"`
 	Topic            string `json:"topic"`
-	Nsfw             bool   `json:"nsfw"`
-	Bitrate          int    `json:"bitrate,omitempty"`
+	Url              string `json:"url"`
+	Icon             string `json:"icon"`
+	OwnerID          string `json:"owner_id"`
 	Position         int    `json:"position"`
-	RateLimitPerUser int    `json:"rate_limit_per_user"`
+	ParentID         string `json:"parent_id"`
+	Bitrate          int    `json:"bitrate,omitempty"`
 	UserLimit        int    `json:"user_limit,omitempty"`
+	Nsfw             bool   `json:"nsfw"`
+	RateLimitPerUser int    `json:"rate_limit_per_user"`
 	Flags            int    `json:"flags"`
 }
 
