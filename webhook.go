@@ -25,6 +25,7 @@ func NewWebhookClient(id, token string) *WebhookClient {
 		URL:   fmt.Sprintf("https://api.fluxer.app/v1/webhooks/%s/%s", id, token),
 	}
 }
+
 type Webhook struct {
 	ID        string `json:"id"`
 	GuildID   string `json:"guild_id,omitempty"`
@@ -39,7 +40,7 @@ type ModifyWebhookRequest struct {
 	ChannelID string `json:"channel_id,omitempty"`
 }
 type EditWebhookMessageRequest struct {
-	Content string  `json:"content,omitempty"`
+	Content string        `json:"content,omitempty"`
 	Embeds  []interface{} `json:"embeds,omitempty"`
 }
 
@@ -58,13 +59,13 @@ func (w *WebhookClient) Execute(content string) error {
 	return nil
 }
 func (b *Bot) GetWebhook(webhookID string) (*Webhook, error) {
-	url := fmt.Sprintf("%s/webhooks/%s", b.BaseURL, webhookID)
+	url := fmt.Sprintf("%s/webhooks/%s", b.requests.BaseURL, webhookID)
 
 	req, err := http.NewRequest("GET", url, nil)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
+	req.Header.Set("Authorization", "Bot "+b.requests.Token)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -83,13 +84,13 @@ func (b *Bot) GetWebhook(webhookID string) (*Webhook, error) {
 	return &webhook, nil
 }
 func (b *Bot) DeleteWebhook(webhookID string) error {
-	url := fmt.Sprintf("%s/webhooks/%s", b.BaseURL, webhookID)
+	url := fmt.Sprintf("%s/webhooks/%s", b.requests.BaseURL, webhookID)
 
 	req, err := http.NewRequest("DELETE", url, nil)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
+	req.Header.Set("Authorization", "Bot "+b.requests.Token)
 
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -120,7 +121,7 @@ func (w *WebhookClient) AltDeleteWebhook() error {
 }
 
 func (b *Bot) EditWebhook(webhookID string, name, avatar, channelID string) (*Webhook, error) {
-	url := fmt.Sprintf("%s/webhooks/%s", b.BaseURL, webhookID)
+	url := fmt.Sprintf("%s/webhooks/%s", b.requests.BaseURL, webhookID)
 	payload := ModifyWebhookRequest{
 		Name:      name,
 		Avatar:    avatar,
@@ -136,7 +137,7 @@ func (b *Bot) EditWebhook(webhookID string, name, avatar, channelID string) (*We
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
+	req.Header.Set("Authorization", "Bot "+b.requests.Token)
 	req.Header.Set("Content-Type", "application/json")
 
 	resp, err := http.DefaultClient.Do(req)
@@ -157,7 +158,7 @@ func (b *Bot) EditWebhook(webhookID string, name, avatar, channelID string) (*We
 }
 
 func (b *Bot) WhEditMessage(webhookID, webhookToken, messageID, newContent string, embeds []interface{}) (*Message, error) {
-	url := fmt.Sprintf("%s/webhooks/%s/%s/messages/%s", b.BaseURL, webhookID, webhookToken, messageID)
+	url := fmt.Sprintf("%s/webhooks/%s/%s/messages/%s", b.requests.BaseURL, webhookID, webhookToken, messageID)
 	payload := EditWebhookMessageRequest{
 		Content: newContent,
 		Embeds:  embeds,

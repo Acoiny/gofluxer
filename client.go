@@ -1,7 +1,6 @@
 package gofluxer
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -10,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-fluxer/gofluxer/internal/requests"
 	"github.com/gorilla/websocket"
 )
 
@@ -19,10 +19,8 @@ const (
 )
 
 type Bot struct {
-	Token                 string
+	requests              requests.Data
 	CommandPrefix         string
-	BaseURL               string
-	GatewayURL            string
 	EnableCache           bool
 	MaxCacheSize          int
 	Handlers              []func(m *Message)
@@ -40,24 +38,30 @@ type Bot struct {
 	identifyProperties    map[string]string
 	guildsMu              sync.RWMutex
 	guildsCount           int
+	stopped               bool
 }
 
 func NewBot(token, prefix string) *Bot {
 	return &Bot{
-		Token:         token,
+		requests: requests.Data{
+			Token:      token,
+			BaseURL:    DefaultBaseURL,
+			GatewayURL: DefaultGatewayURL,
+		},
 		CommandPrefix: prefix,
-		BaseURL:       DefaultBaseURL,
-		GatewayURL:    DefaultGatewayURL,
 		Commands:      make(map[string]func(m *Message, args []string)),
 		messageCache:  make(map[string]Message),
 		cacheOrder:    make([]string, 0),
 		EnableCache:   false,
+		stopped:       false,
 	}
 }
-func (b *Bot) NewBotInstance(apiBase, gatewayURL string) {
-	b.BaseURL = apiBase
-	b.GatewayURL = gatewayURL
-}
+
+//	func (b *Bot) NewBotInstance(apiBase, gatewayURL string) {
+//		b.BaseURL = apiBase
+//		b.GatewayURL = gatewayURL
+//	}
+
 func (b *Bot) NewBotConfig(enableCache bool, maxCacheSize int) {
 	b.EnableCache = enableCache
 	if maxCacheSize <= 0 {
@@ -86,8 +90,8 @@ func NewBotFromDomain(domain, token, prefix string) (*Bot, error) {
 	baseURL := strings.TrimSuffix(data.Endpoints.APIPublic, "/") + "/v1"
 	gatewayURL := strings.TrimSuffix(data.Endpoints.Gateway, "/") + "/?v=1"
 	bot := NewBot(token, prefix)
-	bot.BaseURL = baseURL
-	bot.GatewayURL = gatewayURL
+	bot.requests.BaseURL = baseURL
+	bot.requests.GatewayURL = gatewayURL
 
 	return bot, nil
 }
@@ -150,7 +154,7 @@ func (b *Bot) IsOwner(m *Message) bool {
 		return false
 	}
 
-	resp, err := b.DoGetRequest("guilds", m.GuildID)
+	resp, err := b.requests.DoGetRequest("guilds", m.GuildID)
 	if err != nil {
 		return false
 	}
@@ -164,7 +168,7 @@ func (b *Bot) IsOwner(m *Message) bool {
 	return m.Author.ID == guild.OwnerID
 }
 func (b *Bot) IsNSFW(channelID string) bool {
-	resp, err := b.DoGetRequest("channels", channelID)
+	resp, err := b.requests.DoGetRequest("channels", channelID)
 	if err != nil {
 		return false
 	}
@@ -184,7 +188,7 @@ func (b *Bot) CreateDmChannel(userID string) (Channel, error) {
 		return Channel{}, err
 	}
 
-	resp, err := b.DoPostRequest(body, "users/@me/channels")
+	resp, err := b.requests.DoPostRequest(body, "users/@me/channels")
 	if err != nil {
 		return Channel{}, err
 	}
@@ -213,7 +217,7 @@ func (b *Bot) CreateDmChannel(userID string) (Channel, error) {
 func (b *Bot) SendMessage(channelID string, content string) {
 	body, _ := json.Marshal(map[string]string{"content": content})
 
-	resp, err := b.DoPostRequest(body, "channels", channelID, "messages")
+	resp, err := b.requests.DoPostRequest(body, "channels", channelID, "messages")
 	if err == nil {
 		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
@@ -229,7 +233,7 @@ func (b *Bot) ReplyMessage(m *Message, content string) {
 	}
 
 	body, _ := json.Marshal(payload)
-	resp, err := b.DoPostRequest(body, "channels", m.ChannelID, "messages")
+	resp, err := b.requests.DoPostRequest(body, "channels", m.ChannelID, "messages")
 	if err == nil {
 		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
@@ -249,7 +253,6 @@ func (b *Bot) ReplyMessageClean(m *Message, content string) {
 	b.ReplyMessage(m, cleanContent)
 }
 func (b *Bot) EditMessage(channelID, messageID, newContent string, embeds []interface{}) (*Message, error) {
-	url := fmt.Sprintf("%s/channels/%s/messages/%s", b.BaseURL, channelID, messageID)
 	payload := MessageUpdateRequest{
 		Content: newContent,
 		Embeds:  embeds,
@@ -260,14 +263,7 @@ func (b *Bot) EditMessage(channelID, messageID, newContent string, embeds []inte
 		return nil, fmt.Errorf("failed to marshal edit message payload: %w", err)
 	}
 
-	req, err := http.NewRequest("PATCH", url, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoPatchRequest(body, "channels", channelID, "messages", messageID)
 	if err != nil {
 		return nil, err
 	}
@@ -286,15 +282,7 @@ func (b *Bot) EditMessage(channelID, messageID, newContent string, embeds []inte
 	return &editedMsg, nil
 }
 func (b *Bot) DeleteMessage(channelID, messageID string) error {
-	url := fmt.Sprintf("%s/channels/%s/messages/%s", b.BaseURL, channelID, messageID)
-
-	req, err := http.NewRequest("DELETE", url, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoDeleteRequest("channels", channelID, "messages", messageID)
 	if err != nil {
 		return err
 	}
@@ -310,7 +298,7 @@ func (b *Bot) DeleteMessage(channelID, messageID string) error {
 func (b *Bot) SendEmbed(channelID string, embed interface{}) {
 	body, _ := json.Marshal(map[string]interface{}{"embeds": []interface{}{embed}})
 
-	resp, err := b.DoPostRequest(body, "channels", channelID, "messages")
+	resp, err := b.requests.DoPostRequest(body, "channels", channelID, "messages")
 	if err == nil {
 		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
@@ -318,10 +306,7 @@ func (b *Bot) SendEmbed(channelID string, embed interface{}) {
 }
 
 func (b *Bot) AddReaction(channelID, messageID, emoji string) {
-	url := fmt.Sprintf("%s/channels/%s/messages/%s/reactions/%s/@me", b.BaseURL, channelID, messageID, emoji)
-	req, _ := http.NewRequest("PUT", url, nil)
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoPutRequest("channels", channelID, "messages", messageID, "reactions", emoji, "@me")
 	if err == nil {
 		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
@@ -344,7 +329,7 @@ func (b *Bot) ForwardMessage(targetChannelID string, origGuildID, origChannelID,
 		return nil, fmt.Errorf("failed to marshal forward payload: %w", err)
 	}
 
-	resp, err := b.DoPostRequest(body, "channels", targetChannelID, "messages")
+	resp, err := b.requests.DoPostRequest(body, "channels", targetChannelID, "messages")
 	if err != nil {
 		return nil, fmt.Errorf("http request failed: %w", err)
 	}
@@ -362,15 +347,7 @@ func (b *Bot) ForwardMessage(targetChannelID string, origGuildID, origChannelID,
 }
 
 func (b *Bot) PinMessage(channelID, messageID string) error {
-	url := fmt.Sprintf("%s/channels/%s/pins/%s", b.BaseURL, channelID, messageID)
-
-	req, err := http.NewRequest("PUT", url, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoPutRequest("channels", channelID, "pins", messageID)
 	if err != nil {
 		return err
 	}
@@ -384,15 +361,7 @@ func (b *Bot) PinMessage(channelID, messageID string) error {
 	return nil
 }
 func (b *Bot) UnpinMessage(channelID, messageID string) error {
-	url := fmt.Sprintf("%s/channels/%s/pins/%s", b.BaseURL, channelID, messageID)
-
-	req, err := http.NewRequest("DELETE", url, nil)
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoDeleteRequest("channels", channelID, "pins", messageID)
 	if err != nil {
 		return err
 	}
@@ -412,7 +381,7 @@ func (b *Bot) CreateChannel(guildID string, req CreateChannelRequest) (*Channel,
 		return nil, fmt.Errorf("failed to marshal create channel payload: %w", err)
 	}
 
-	resp, err := b.DoPostRequest(body, "guilds", guildID, "channels")
+	resp, err := b.requests.DoPostRequest(body, "guilds", guildID, "channels")
 	if err != nil {
 		return nil, err
 	}
@@ -433,21 +402,12 @@ func (b *Bot) CreateChannel(guildID string, req CreateChannelRequest) (*Channel,
 	return &newChannel, nil
 }
 func (b *Bot) EditChannel(channelID string, req EditChannelRequest) (*Channel, error) {
-	url := fmt.Sprintf("%s/channels/%s", b.BaseURL, channelID)
-
 	body, err := json.Marshal(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to marshal EditChannel payload: %w", err)
 	}
 
-	httpReq, err := http.NewRequest("PATCH", url, bytes.NewBuffer(body))
-	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("Authorization", "Bot "+b.Token)
-	httpReq.Header.Set("Content-Type", "application/json")
-
-	resp, err := http.DefaultClient.Do(httpReq)
+	resp, err := b.requests.DoPatchRequest(body, "channels", channelID)
 	if err != nil {
 		return nil, err
 	}
@@ -464,15 +424,7 @@ func (b *Bot) EditChannel(channelID string, req EditChannelRequest) (*Channel, e
 	return &updatedChannel, nil
 }
 func (b *Bot) DeleteChannel(channelID string) (*Channel, error) {
-	url := fmt.Sprintf("%s/channels/%s", b.BaseURL, channelID)
-
-	httpReq, err := http.NewRequest("DELETE", url, nil)
-	if err != nil {
-		return nil, err
-	}
-	httpReq.Header.Set("Authorization", "Bot "+b.Token)
-
-	resp, err := http.DefaultClient.Do(httpReq)
+	resp, err := b.requests.DoDeleteRequest("channels", channelID)
 	if err != nil {
 		return nil, err
 	}
@@ -500,7 +452,7 @@ func (b *Bot) StartThreadFromMessage(channelID, messageID, name string, autoArch
 		return nil, err
 	}
 
-	resp, err := b.DoPostRequest(body, "channels", channelID, "messages", messageID, "threads")
+	resp, err := b.requests.DoPostRequest(body, "channels", channelID, "messages", messageID, "threads")
 	if err != nil {
 		return nil, err
 	}
@@ -528,7 +480,7 @@ func (b *Bot) StartThreadWithoutMessage(channelID, name string, threadType int, 
 		return nil, err
 	}
 
-	resp, err := b.DoPostRequest(body, "channels", channelID, "threads")
+	resp, err := b.requests.DoPostRequest(body, "channels", channelID, "threads")
 	if err != nil {
 		return nil, err
 	}
@@ -560,7 +512,7 @@ func (b *Bot) CreateForumPost(forumChannelID, title, content string, appliedTagI
 		return nil, err
 	}
 
-	resp, err := b.DoPostRequest(body, "channels", "threads")
+	resp, err := b.requests.DoPostRequest(body, "channels", "threads")
 	if err != nil {
 		return nil, err
 	}
@@ -578,7 +530,7 @@ func (b *Bot) CreateForumPost(forumChannelID, title, content string, appliedTagI
 }
 
 func (b *Bot) GetUser(userID string) (*User, error) {
-	resp, err := b.DoGetRequest("users", userID)
+	resp, err := b.requests.DoGetRequest("users", userID)
 	if err != nil {
 		return nil, err
 	}
@@ -596,7 +548,7 @@ func (b *Bot) GetUser(userID string) (*User, error) {
 }
 
 func (b *Bot) GetGuild(guildID string) (*GuildInfo, error) {
-	resp, err := b.DoGetRequest("guilds", guildID)
+	resp, err := b.requests.DoGetRequest("guilds", guildID)
 	if err != nil {
 		return nil, err
 	}
@@ -611,10 +563,7 @@ func (b *Bot) GetGuild(guildID string) (*GuildInfo, error) {
 }
 
 func (b *Bot) AddRole(guildID, userID, roleID string) error {
-	url := fmt.Sprintf("%s/guilds/%s/members/%s/roles/%s", b.BaseURL, guildID, userID, roleID)
-	req, _ := http.NewRequest("PUT", url, nil)
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoPutRequest("guilds", guildID, "members", userID, "roles", roleID)
 	if err != nil {
 		return err
 	}
@@ -626,10 +575,7 @@ func (b *Bot) AddRole(guildID, userID, roleID string) error {
 	return nil
 }
 func (b *Bot) RemoveRole(guildID, userID, roleID string) error {
-	url := fmt.Sprintf("%s/guilds/%s/members/%s/roles/%s", b.BaseURL, guildID, userID, roleID)
-	req, _ := http.NewRequest("DELETE", url, nil)
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoDeleteRequest("guilds", guildID, "members", userID, "roles", roleID)
 	if err != nil {
 		return err
 	}
@@ -649,11 +595,7 @@ func (b *Bot) TimeoutMember(guildID, userID string, durationSeconds int, reason 
 		payload["timeout_reason"] = reason
 	}
 	body, _ := json.Marshal(payload)
-	url := fmt.Sprintf("%s/guilds/%s/members/%s", b.BaseURL, guildID, userID)
-	req, _ := http.NewRequest("PATCH", url, bytes.NewBuffer(body))
-	req.Header.Set("Authorization", "Bot "+b.Token)
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoPatchRequest(body, "guilds", guildID, "members", userID)
 	if err != nil {
 		return err
 	}
@@ -666,7 +608,7 @@ func (b *Bot) TimeoutMember(guildID, userID string, durationSeconds int, reason 
 }
 
 func (b *Bot) GetGuildChannels(guildID string) ([]Channel, error) {
-	resp, err := b.DoGetRequest("guilds", guildID, "channels")
+	resp, err := b.requests.DoGetRequest("guilds", guildID, "channels")
 	if err != nil {
 		return nil, err
 	}
@@ -680,7 +622,7 @@ func (b *Bot) GetGuildChannels(guildID string) ([]Channel, error) {
 }
 
 func (b *Bot) GetSticker(stickerID string) (*Sticker, error) {
-	resp, err := b.DoGetRequest("stickers", stickerID, "metadata")
+	resp, err := b.requests.DoGetRequest("stickers", stickerID, "metadata")
 	if err != nil {
 		return nil, err
 	}
@@ -737,10 +679,17 @@ func (b *Bot) IsBotInGuild(guildID string) bool {
 	return err == nil
 }
 
+func (b *Bot) Stop() {
+	b.stopped = true
+	b.Conn.Close()
+}
+
 func (b *Bot) Run() error {
+	b.stopped = false
+
 	for {
-		fmt.Printf("[gofluxer]: Attempting to connect to Fluxer Gateway... Connecting to %s...\n", b.GatewayURL)
-		conn, _, err := websocket.DefaultDialer.Dial(b.GatewayURL, nil)
+		fmt.Printf("[gofluxer]: Attempting to connect to Fluxer Gateway... Connecting to %s...\n", b.requests.GatewayURL)
+		conn, _, err := websocket.DefaultDialer.Dial(b.requests.GatewayURL, nil)
 		if err != nil {
 			fmt.Printf("[gofluxer]: Connection failed: %v. Retrying in 5 seconds...\n", err)
 			time.Sleep(5 * time.Second)
@@ -748,12 +697,18 @@ func (b *Bot) Run() error {
 		}
 
 		b.Conn = conn
-		// fmt.Println("[gofluxer]: Connected to Fluxer")
 		err = b.listen(conn)
+		// if the bot has been stopped, just quit
+		if b.stopped {
+			break
+		}
+
 		fmt.Printf("[gofluxer]: Connection lost: %v. Reconnecting...\n", err)
 		conn.Close()
 		time.Sleep(2 * time.Second)
 	}
+
+	return nil
 }
 func (b *Bot) listen(conn *websocket.Conn) error {
 	for {
@@ -827,7 +782,7 @@ func (b *Bot) listen(conn *websocket.Conn) error {
 				json.Unmarshal(payload.D, &ul)
 				ul.UserID = ul.User.ID
 
-				if resp, err := b.DoGetRequest("guilds", ul.GuildID); err == nil {
+				if resp, err := b.requests.DoGetRequest("guilds", ul.GuildID); err == nil {
 					var guild struct {
 						Name string `json:"name"`
 					}
@@ -907,7 +862,7 @@ func (b *Bot) identify() {
 	payload := map[string]interface{}{
 		"op": 2,
 		"d": map[string]interface{}{
-			"token":      b.Token,
+			"token":      b.requests.Token,
 			"intents":    512,
 			"properties": props,
 		},

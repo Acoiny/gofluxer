@@ -1,4 +1,4 @@
-package gofluxer
+package requests
 
 import (
 	"bytes"
@@ -10,15 +10,27 @@ import (
 
 // Does a simple, authorized get request at the given url (adds base url)
 // and returns the http response.
-func (b *Bot) DoGetRequest(url_parts ...string) (*http.Response, error) {
+func (b *Data) DoGetRequest(url_parts ...string) (*http.Response, error) {
 	return b.simpleRequest("GET", nil, url_parts...)
 }
 
-func (b *Bot) DoPostRequest(body []byte, url_parts ...string) (*http.Response, error) {
+func (b *Data) DoPostRequest(body []byte, url_parts ...string) (*http.Response, error) {
 	return b.simpleRequest("POST", body, url_parts...)
 }
 
-func (b *Bot) simpleRequest(method string, body []byte, url_parts ...string) (*http.Response, error) {
+func (b *Data) DoPatchRequest(body []byte, url_parts ...string) (*http.Response, error) {
+	return b.simpleRequest("PATCH", body, url_parts...)
+}
+
+func (b *Data) DoPutRequest(url_parts ...string) (*http.Response, error) {
+	return b.simpleRequest("PUT", nil, url_parts...)
+}
+
+func (b *Data) DoDeleteRequest(url_parts ...string) (*http.Response, error) {
+	return b.simpleRequest("DELETE", nil, url_parts...)
+}
+
+func (b *Data) simpleRequest(method string, body []byte, url_parts ...string) (*http.Response, error) {
 	url := strings.Join(url_parts, "/")
 
 	url, _ = strings.CutPrefix(url, "/")
