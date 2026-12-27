@@ -47,6 +47,7 @@ func NewBot(token, prefix string) *Bot {
 			Token:      token,
 			BaseURL:    DefaultBaseURL,
 			GatewayURL: DefaultGatewayURL,
+			Retries:    5,
 		},
 		CommandPrefix: prefix,
 		Commands:      make(map[string]func(m *Message, args []string)),
