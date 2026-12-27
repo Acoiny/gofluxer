@@ -72,7 +72,6 @@ func (b *Bot) GetWebhook(webhookID string) (*Webhook, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
@@ -97,7 +96,6 @@ func (b *Bot) DeleteWebhook(webhookID string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
@@ -145,7 +143,6 @@ func (b *Bot) EditWebhook(webhookID string, name, avatar, channelID string) (*We
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
@@ -180,7 +177,6 @@ func (b *Bot) WhEditMessage(webhookID, webhookToken, messageID, newContent strin
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("edit webhook message failed with status: %d", resp.StatusCode)
 	}

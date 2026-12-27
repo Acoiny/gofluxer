@@ -63,7 +63,6 @@ func (b *Bot) HasPermission(m *Message, requiredPermission int64) bool {
 		return false
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return false
 	}
@@ -83,7 +82,6 @@ func (b *Bot) HasPermission(m *Message, requiredPermission int64) bool {
 		return false
 	}
 	defer memberResp.Body.Close()
-	b.checkRateLimit(memberResp.StatusCode)
 	if memberResp.StatusCode != http.StatusOK {
 		return false
 	}

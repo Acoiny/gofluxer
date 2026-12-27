@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"sync"
 	"time"
@@ -143,16 +142,6 @@ func (b *Bot) OnMessageReact(handler func(e *MessageReactionPayload)) {
 	b.ReactionAddHandlers = append(b.ReactionAddHandlers, handler)
 }
 
-// TODO:
-// implement proper error handling of rate-limiting!
-// probably implement this in the requests.go file
-func (b *Bot) checkRateLimit(statusCode int) {
-	if statusCode == http.StatusTooManyRequests {
-		fmt.Println("[gofluxer]: API returned a status 429 rate limit. Stopping process.")
-		os.Exit(1)
-	}
-}
-
 func (b *Bot) IsOwner(m *Message) bool {
 	if m.GuildID == "" {
 		return false
@@ -163,7 +152,6 @@ func (b *Bot) IsOwner(m *Message) bool {
 		return false
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	var guild struct {
 		OwnerID string `json:"owner_id"`
@@ -177,7 +165,6 @@ func (b *Bot) IsNSFW(channelID string) bool {
 		return false
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	var channel struct {
 		NSFW bool `json:"nsfw"`
@@ -197,7 +184,6 @@ func (b *Bot) CreateDmChannel(userID string) (Channel, error) {
 		return Channel{}, err
 	}
 
-	b.checkRateLimit(resp.StatusCode)
 	defer resp.Body.Close()
 
 	// if the status was not 200, we return the error message
@@ -223,7 +209,6 @@ func (b *Bot) SendMessage(channelID string, content string) {
 
 	resp, err := b.requests.DoPostRequest(body, "channels", channelID, "messages")
 	if err == nil {
-		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
 	}
 }
@@ -239,7 +224,6 @@ func (b *Bot) ReplyMessage(m *Message, content string) {
 	body, _ := json.Marshal(payload)
 	resp, err := b.requests.DoPostRequest(body, "channels", m.ChannelID, "messages")
 	if err == nil {
-		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
 	}
 }
@@ -272,7 +256,6 @@ func (b *Bot) EditMessage(channelID, messageID, newContent string, embeds []inte
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("edit message failed with status code: %d", resp.StatusCode)
@@ -291,7 +274,6 @@ func (b *Bot) DeleteMessage(channelID, messageID string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("API returned with status code: %d", resp.StatusCode)
@@ -304,7 +286,6 @@ func (b *Bot) SendEmbed(channelID string, embed interface{}) {
 
 	resp, err := b.requests.DoPostRequest(body, "channels", channelID, "messages")
 	if err == nil {
-		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
 	}
 }
@@ -312,7 +293,6 @@ func (b *Bot) SendEmbed(channelID string, embed interface{}) {
 func (b *Bot) AddReaction(channelID, messageID, emoji string) {
 	resp, err := b.requests.DoPutRequest("channels", channelID, "messages", messageID, "reactions", emoji, "@me")
 	if err == nil {
-		b.checkRateLimit(resp.StatusCode)
 		resp.Body.Close()
 	}
 }
@@ -338,7 +318,6 @@ func (b *Bot) ForwardMessage(targetChannelID string, origGuildID, origChannelID,
 		return nil, fmt.Errorf("http request failed: %w", err)
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
@@ -356,7 +335,6 @@ func (b *Bot) PinMessage(channelID, messageID string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("failed to pin message, status code: %d", resp.StatusCode)
@@ -370,7 +348,6 @@ func (b *Bot) UnpinMessage(channelID, messageID string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("failed to unpin message, status code: %d", resp.StatusCode)
@@ -390,7 +367,6 @@ func (b *Bot) CreateChannel(guildID string, req CreateChannelRequest) (*Channel,
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		var errBody map[string]interface{}
@@ -416,7 +392,6 @@ func (b *Bot) EditChannel(channelID string, req EditChannelRequest) (*Channel, e
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
@@ -433,7 +408,6 @@ func (b *Bot) DeleteChannel(channelID string) (*Channel, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return nil, fmt.Errorf("delete channel failed with status code: %d", resp.StatusCode)
@@ -461,7 +435,6 @@ func (b *Bot) StartThreadFromMessage(channelID, messageID, name string, autoArch
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
@@ -489,7 +462,6 @@ func (b *Bot) StartThreadWithoutMessage(channelID, name string, threadType int, 
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
@@ -521,7 +493,6 @@ func (b *Bot) CreateForumPost(forumChannelID, title, content string, appliedTagI
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
@@ -539,7 +510,6 @@ func (b *Bot) GetUser(userID string) (*User, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("failed to fetch user, status code: %d", resp.StatusCode)
 	}
@@ -557,7 +527,6 @@ func (b *Bot) GetGuild(guildID string) (*GuildInfo, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("Bot not in server or API error. API returned with status code %d", resp.StatusCode)
 	}
@@ -572,7 +541,6 @@ func (b *Bot) AddRole(guildID, userID, roleID string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("API returned with status code %d", resp.StatusCode)
 	}
@@ -584,7 +552,6 @@ func (b *Bot) RemoveRole(guildID, userID, roleID string) error {
 		return err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("API returned with status code %d", resp.StatusCode)
 	}
@@ -604,7 +571,6 @@ func (b *Bot) TimeoutMember(guildID, userID string, durationSeconds int, reason 
 		return err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
 		return fmt.Errorf("API returned with status code %d", resp.StatusCode)
 	}
@@ -631,7 +597,6 @@ func (b *Bot) GetSticker(stickerID string) (*Sticker, error) {
 		return nil, err
 	}
 	defer resp.Body.Close()
-	b.checkRateLimit(resp.StatusCode)
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("API returned with status code: %d", resp.StatusCode)
 	}
