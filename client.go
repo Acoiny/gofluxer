@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -38,6 +39,7 @@ type Bot struct {
 	guildsMu              sync.RWMutex
 	guildsCount           int
 	stopped               bool
+	userData              *User
 }
 
 func NewBot(token, prefix string) *Bot {
@@ -55,6 +57,47 @@ func NewBot(token, prefix string) *Bot {
 		EnableCache:   false,
 		stopped:       false,
 	}
+}
+
+func (b *Bot) GetSelf() (*User, error) {
+	// if cached, just return it
+	if b.userData != nil {
+		return b.userData, nil
+	}
+
+	resp, err := b.requests.DoGetRequest("users", "@me")
+
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	var user User
+
+	err = json.NewDecoder(resp.Body).Decode(&user)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// cache data about self
+	b.userData = &user
+
+	return &user, nil
+}
+
+// Convenience method to determine if the bot has been mentioned.
+func (b *Bot) IsMentioned(m *Message) bool {
+	self, err := b.GetSelf()
+
+	// on error, silently return false
+	if err != nil {
+		return false
+	}
+
+	return slices.ContainsFunc(m.Mentions, func(mention User) bool {
+		return mention.ID == self.ID
+	})
 }
 
 //	func (b *Bot) NewBotInstance(apiBase, gatewayURL string) {
