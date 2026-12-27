@@ -142,6 +142,9 @@ func (b *Bot) OnMessageReact(handler func(e *MessageReactionPayload)) {
 	b.ReactionAddHandlers = append(b.ReactionAddHandlers, handler)
 }
 
+// TODO:
+// implement proper error handling of rate-limiting!
+// probably implement this in the requests.go file
 func (b *Bot) checkRateLimit(statusCode int) {
 	if statusCode == http.StatusTooManyRequests {
 		fmt.Println("[gofluxer]: API returned a status 429 rate limit. Stopping process.")

@@ -59,14 +59,7 @@ func (b *Bot) HasPermission(m *Message, requiredPermission int64) bool {
 		return true
 	}
 
-	url := fmt.Sprintf("%s/guilds/%s/roles", b.requests.BaseURL, m.GuildID)
-	req, err := http.NewRequest("GET", url, nil)
-	if err != nil {
-		return false
-	}
-	req.Header.Set("Authorization", "Bot "+b.requests.Token)
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := b.requests.DoGetRequest("guilds", m.GuildID, "roles")
 	if err != nil {
 		return false
 	}
@@ -86,13 +79,7 @@ func (b *Bot) HasPermission(m *Message, requiredPermission int64) bool {
 		rolePermissions[r.ID] = permVal
 	}
 
-	memberURL := fmt.Sprintf("%s/guilds/%s/members/%s", b.requests.BaseURL, m.GuildID, m.Author.ID)
-	memberReq, err := http.NewRequest("GET", memberURL, nil)
-	if err != nil {
-		return false
-	}
-	memberReq.Header.Set("Authorization", "Bot "+b.requests.Token)
-	memberResp, err := http.DefaultClient.Do(memberReq)
+	memberResp, err := b.requests.DoGetRequest("guilds", m.GuildID, "members", m.Author.ID)
 	if err != nil {
 		return false
 	}
