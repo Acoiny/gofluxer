@@ -333,11 +333,26 @@ func (b *Bot) SendEmbed(channelID string, embed interface{}) {
 	}
 }
 
-func (b *Bot) AddReaction(channelID, messageID, emoji string) {
+func (b *Bot) AddReaction(channelID, messageID, emoji string) error {
 	resp, err := b.requests.DoPutRequest("channels", channelID, "messages", messageID, "reactions", emoji, "@me")
-	if err == nil {
-		resp.Body.Close()
+	if err != nil {
+		return err
 	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		var msg ErrorResponse
+
+		err = json.NewDecoder(resp.Body).Decode(&msg)
+
+		if err != nil {
+			return err
+		}
+
+		return fmt.Errorf("%s: %s", msg.Code, msg.Message)
+	}
+
+	return nil
 }
 
 func (b *Bot) ForwardMessage(targetChannelID string, origGuildID, origChannelID, origMessageID string, comment string) (*Message, error) {
